@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="nl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#101217">
+<meta name="robots" content="noindex">
+<title>Waar waren we?</title>
+<style>
+  :root { --bg:#101217; --panel:#1f232d; --fg:#eef0f5; --muted:#9ba2b4; --accent:#ffc857; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:Roboto,system-ui,sans-serif; }
+  header { display:flex; gap:12px; align-items:center; flex-wrap:wrap; padding:18px 18px 4px; }
+  h1 { font-size:24px; margin:0; flex:1 1 auto; }
+  input { background:var(--panel); color:var(--fg); border:1px solid #333a48; border-radius:999px; padding:9px 14px; font-size:15px; min-width:0; flex:1 1 200px; max-width:320px; }
+  button.ververs { background:var(--accent); color:#101217; border:0; border-radius:999px; padding:9px 14px; font-weight:700; font-size:14px; cursor:pointer; }
+  h2 { font-size:18px; margin:22px 18px 8px; }
+  .rij { display:flex; gap:12px; overflow-x:auto; padding:2px 18px 10px; scroll-snap-type:x proximity; }
+  .rij::-webkit-scrollbar { height:6px; } .rij::-webkit-scrollbar-thumb { background:#333a48; border-radius:3px; }
+  .kaart { flex:0 0 auto; width:220px; scroll-snap-align:start; }
+  .groot .kaart { width:260px; }
+  a.beeld { position:relative; display:block; aspect-ratio:16/9; border-radius:10px; overflow:hidden; background:linear-gradient(135deg,var(--c) -60%,var(--panel) 70%); color:var(--fg); text-decoration:none; }
+  a.beeld img { width:100%; height:100%; object-fit:cover; display:block; }
+  .done a.beeld img { opacity:.55; }
+  .tekst { position:absolute; left:0; right:0; bottom:0; padding:28px 10px 8px; background:linear-gradient(transparent,rgba(0,0,0,.6) 40%,rgba(0,0,0,.92)); }
+  .dienst { font-size:10px; font-weight:700; letter-spacing:.1em; color:var(--c); text-transform:uppercase; }
+  .titel { font-weight:700; font-size:15px; line-height:1.2; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  .sub { font-size:12px; color:#d5d9e3; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .knoppen { display:flex; gap:6px; margin-top:6px; }
+  .knoppen button { flex:1; background:var(--panel); color:var(--fg); border:0; border-radius:999px; padding:6px 8px; font-size:12px; font-weight:600; cursor:pointer; }
+  .knoppen button:hover { background:var(--accent); color:#101217; }
+  .leeg { color:var(--muted); padding:0 18px; line-height:1.5; }
+  .melding { position:fixed; left:50%; bottom:18px; transform:translateX(-50%); background:var(--panel); padding:10px 16px; border-radius:999px; opacity:0; transition:opacity .2s; pointer-events:none; }
+  .melding.aan { opacity:1; }
+  footer { color:var(--muted); font-size:12px; padding:18px; }
+</style></head>
+<body>
+<header>
+  <h1>Waar waren we?</h1>
+  <input id="zoek" type="search" placeholder="Zoek in jullie lijst">
+  <button class="ververs" id="ververs">Vernieuwen</button>
+</header>
+<main id="inhoud"><p class="leeg">Laden…</p></main>
+<footer>Tik op een serie om ze te openen. Wijzigingen verschijnen ook op de tv zodra je daar de app opent.</footer>
+<div class="melding" id="melding"></div>
+<script>
+// De lijst staat in een Google Apps Script-webapp. De sleutel staat NIET in deze pagina:
+// je opent de pagina één keer met #k=SLEUTEL, daarna onthoudt deze browser hem.
+const API = 'https://script.google.com/macros/s/AKfycbzqK1UIt3d9uA2mkp-4Q8UyT9sZcEuEf9gXLOUTuGmeOXRNCKdKxjEQ_LVlDRGiV-dV/exec';
+const m = location.hash.match(/k=([A-Za-z0-9]+)/);
+if (m) { localStorage.setItem('kijkapp-k', m[1]); history.replaceState(null, '', location.pathname); }
+const K = localStorage.getItem('kijkapp-k') || '';
+let items = [];
+const DIENST = { netflix:['Netflix','#e5484d'], vrtmax:['VRT MAX','#4fd8c4'], vtmgo:['VTM GO','#ff8a5c'], play:['Play','#ff6fae'] };
+
+// text/plain: dan vraagt de browser geen extra toestemming (preflight), die Google niet ondersteunt.
+// Geen cookies meesturen: zo speelt het aantal Google-accounts in Chrome geen rol.
+async function api(body) {
+  const r = await fetch(API, { method: 'POST', credentials: 'omit', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ k: K }, body)) });
+  const j = await r.json();
+  if (!j.items) throw new Error(j.fout || 'onbekend');
+  return j.items;
+}
+
+function ago(t) {
+  if (!t) return '';
+  const a = new Date(); a.setHours(0,0,0,0);
+  const b = new Date(t); b.setHours(0,0,0,0);
+  const d = Math.round((a - b) / 864e5);
+  if (d <= 0) return 'vandaag';
+  if (d === 1) return 'gisteren';
+  if (d < 7) return d + ' dagen geleden';
+  return b.toLocaleDateString('nl-BE', { day:'numeric', month:'short' });
+}
+function sub(it) {
+  const w = ago(it.lastWatched);
+  if (it.episode) return w ? it.episode + ' · ' + w : it.episode;
+  return w || it.year || '';
+}
+function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+function kaart(it, done) {
+  const d = DIENST[it.service] || ['', '#9ba2b4'];
+  const img = it.image ? '<img referrerpolicy="no-referrer" src="' + esc(it.image) + '" alt="">' : '';
+  const knop1 = done ? '<button data-a="terug" data-id="' + esc(it.id) + '">Terugzetten</button>'
+                     : '<button data-a="klaar" data-id="' + esc(it.id) + '">Verwijderen</button>';
+  return '<div class="kaart" style="--c:' + d[1] + '">'
+    + '<a class="beeld" target="_blank" rel="noopener" href="' + esc(it.url) + '">' + img
+    + '<div class="tekst"><div class="dienst">' + d[0] + '</div><div class="titel">' + esc(it.title) + '</div>'
+    + (sub(it) ? '<div class="sub">' + esc(sub(it)) + '</div>' : '') + '</div></a>'
+    + '<div class="knoppen">' + knop1 + (done ? '<button data-a="weg" data-id="' + esc(it.id) + '">Helemaal weg</button>' : '') + '</div></div>';
+}
+function rij(titel, lijst, cls) {
+  if (!lijst.length) return '';
+  return '<h2>' + esc(titel) + ' <span style="color:#9ba2b4;font-weight:400;font-size:14px">' + lijst.length + '</span></h2>'
+    + '<div class="rij ' + (cls || '') + '">' + lijst.map(x => kaart(x, cls === 'done')).join('') + '</div>';
+}
+function render() {
+  const q = document.getElementById('zoek').value.trim().toLowerCase();
+  const zicht = items.filter(x => !x.deleted && (!q || (x.title || '').toLowerCase().includes(q)));
+  const actief = zicht.filter(x => !x.finished);
+  const klaar = zicht.filter(x => x.finished).sort((a, b) => (b.lastWatched || 0) - (a.lastWatched || 0));
+  const verder = actief.filter(x => x.lastWatched > 0).sort((a, b) => b.lastWatched - a.lastWatched).slice(0, 20);
+  let h = rij('Verder kijken', verder, 'groot');
+  Object.keys(DIENST).forEach(k => {
+    const l = actief.filter(x => x.service === k).sort((a, b) => ((b.lastWatched || 0) - (a.lastWatched || 0)) || (a.title || '').localeCompare(b.title || ''));
+    h += rij(DIENST[k][0], l);
+  });
+  h += rij('Afgekeken', klaar, 'done');
+  document.getElementById('inhoud').innerHTML = h || '<p class="leeg">Niets gevonden.</p>';
+  document.querySelectorAll('#inhoud img').forEach(i => i.addEventListener('error', () => i.remove()));
+}
+function melding(t) {
+  const el = document.getElementById('melding');
+  el.textContent = t; el.classList.add('aan');
+  clearTimeout(melding.t); melding.t = setTimeout(() => el.classList.remove('aan'), 2200);
+}
+async function laad(stil) {
+  if (!K) {
+    document.getElementById('inhoud').innerHTML = '<p class="leeg">Open deze pagina één keer via jullie persoonlijke link (met de sleutel). Daarna onthoudt deze browser hem.</p>';
+    return;
+  }
+  try { items = await api({}); render(); if (!stil) melding('Bijgewerkt.'); }
+  catch (e) { document.getElementById('inhoud').innerHTML = '<p class="leeg">Kon de lijst niet laden (' + esc(e.message) + '). Probeer Vernieuwen.</p>'; }
+}
+async function wijzig(id, patch, tekst) {
+  const it = items.find(x => x.id === id);
+  if (it) Object.assign(it, patch);
+  render();
+  melding(tekst);
+  try { items = await api({ wijzig: { id: id, patch: patch } }); render(); }
+  catch (e) { melding('Opslaan mislukt, probeer opnieuw.'); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-a]');
+  if (!b) return;
+  const id = b.dataset.id, it = items.find(x => x.id === id);
+  if (!it) return;
+  if (b.dataset.a === 'klaar') wijzig(id, { finished: true }, '‘' + it.title + '’ staat nu bij Afgekeken.');
+  if (b.dataset.a === 'terug') wijzig(id, { finished: false }, '‘' + it.title + '’ staat terug in de lijst.');
+  if (b.dataset.a === 'weg' && confirm('‘' + it.title + '’ helemaal verwijderen?')) wijzig(id, { deleted: true }, 'Verwijderd.');
+});
+document.getElementById('zoek').addEventListener('input', render);
+document.getElementById('ververs').addEventListener('click', () => { melding('Vernieuwen…'); laad(); });
+document.addEventListener('visibilitychange', () => { if (!document.hidden) laad(true); });
+laad(true);
+</script>
+</body></html>
