@@ -73,7 +73,7 @@ function ago(t) {
 }
 function sk(it) { return Math.max(it.lastWatched || 0, it.nieuw ? (it.nieuwOp || 0) : 0); }
 function sub(it) {
-  if (it.nieuw) return 'Nieuw: ' + it.nieuw;
+  if (it.nieuw) return it.nieuw;
   const w = ago(it.lastWatched);
   if (it.episode) return w ? it.episode + ' · ' + w : it.episode;
   return w || it.year || '';
