@@ -1,60 +1,46 @@
-# Maakt het app-icoon van de website (tv-schermpje met de vier dienstkleuren) in verschillende maten.
+# Maakt het icoon "TV" (gele letters met vier kleurstreepjes = Netflix, VRT MAX, VTM GO, Play)
+# voor de website (verschillende maten) en icoon + banner voor de Google TV-app.
 Add-Type -AssemblyName System.Drawing
 
 function New-RoundRect([single]$x, [single]$y, [single]$w, [single]$h, [single]$r) {
     $p = New-Object System.Drawing.Drawing2D.GraphicsPath
     $d = 2 * $r
-    $p.AddArc($x, $y, $d, $d, 180, 90)
-    $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
-    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90)
-    $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
-    $p.CloseFigure()
-    return $p
+    $p.AddArc($x, $y, $d, $d, 180, 90); $p.AddArc($x + $w - $d, $y, $d, $d, 270, 90)
+    $p.AddArc($x + $w - $d, $y + $h - $d, $d, $d, 0, 90); $p.AddArc($x, $y + $h - $d, $d, $d, 90, 90)
+    $p.CloseFigure(); return $p
+}
+$BG = [System.Drawing.Color]::FromArgb(255, 16, 18, 23)
+$ACC = [System.Drawing.Color]::FromArgb(255, 255, 200, 87)
+$C = @([System.Drawing.Color]::FromArgb(255, 229, 72, 77), [System.Drawing.Color]::FromArgb(255, 79, 216, 196),
+       [System.Drawing.Color]::FromArgb(255, 255, 138, 92), [System.Drawing.Color]::FromArgb(255, 255, 111, 174))
+
+# Tekent het logo gecentreerd rond (cx, cy) met breedte-eenheid u (logo is ~60u breed).
+function Draw-Logo($g, [single]$cx, [single]$cy, [single]$u) {
+    $f = New-Object System.Drawing.Font("Segoe UI Black", ([single](40 * $u)), [System.Drawing.FontStyle]::Bold, [System.Drawing.GraphicsUnit]::Pixel)
+    $sf = New-Object System.Drawing.StringFormat; $sf.Alignment = 'Center'; $sf.LineAlignment = 'Center'
+    $g.DrawString("TV", $f, (New-Object System.Drawing.SolidBrush $ACC), (New-Object System.Drawing.RectangleF ($cx - 50 * $u), ($cy - 48 * $u), (100 * $u), (80 * $u)), $sf)
+    for ($i = 0; $i -lt 4; $i++) {
+        $g.FillPath((New-Object System.Drawing.SolidBrush $C[$i]), (New-RoundRect ($cx + (-29 + $i * 15.5) * $u) ($cy + 20 * $u) (12 * $u) (6 * $u) (3 * $u)))
+    }
 }
 
-function New-Icon([int]$n, [string]$path) {
-    $bmp = New-Object System.Drawing.Bitmap $n, $n
+function New-Picture([int]$w, [int]$h, [single]$u, [string]$path) {
+    $bmp = New-Object System.Drawing.Bitmap $w, $h
     $g = [System.Drawing.Graphics]::FromImage($bmp)
-    $g.SmoothingMode = 'AntiAlias'
-    $g.Clear([System.Drawing.Color]::FromArgb(255, 16, 18, 23))
-    $accent = [System.Drawing.Color]::FromArgb(255, 255, 200, 87)
-    $colors = @(
-        [System.Drawing.Color]::FromArgb(255, 229, 72, 77),    # Netflix
-        [System.Drawing.Color]::FromArgb(255, 79, 216, 196),   # VRT MAX
-        [System.Drawing.Color]::FromArgb(255, 255, 138, 92),   # VTM GO
-        [System.Drawing.Color]::FromArgb(255, 255, 111, 174)   # Play
-    )
-    $u = $n / 100.0   # alles in procenten van de breedte; inhoud blijft binnen het midden (veilig voor ronde iconen)
-
-    # tv-kast
-    $kast = New-RoundRect (18 * $u) (24 * $u) (64 * $u) (46 * $u) (7 * $u)
-    $g.FillPath((New-Object System.Drawing.SolidBrush ([System.Drawing.Color]::FromArgb(255, 31, 35, 45))), $kast)
-    $pen = New-Object System.Drawing.Pen $accent, ([single](4.5 * $u))
-    $g.DrawPath($pen, $kast)
-
-    # scherm: vier gekleurde tegels
-    $tw = 25 * $u; $th = 15 * $u; $gap = 3 * $u
-    $x0 = 50 * $u - $tw - $gap / 2; $y0 = 47 * $u - $th - $gap / 2
-    for ($i = 0; $i -lt 4; $i++) {
-        $x = $x0 + ($i % 2) * ($tw + $gap)
-        $y = $y0 + [math]::Floor($i / 2) * ($th + $gap)
-        $t = New-RoundRect $x $y $tw $th (2.5 * $u)
-        $g.FillPath((New-Object System.Drawing.SolidBrush $colors[$i]), $t)
-    }
-
-    # voetje
-    $voet = New-Object System.Drawing.Pen $accent, ([single](4.5 * $u))
-    $voet.StartCap = 'Round'; $voet.EndCap = 'Round'
-    $g.DrawLine($voet, (40 * $u), (78 * $u), (60 * $u), (78 * $u))
-    $g.DrawLine($voet, (50 * $u), (72 * $u), (50 * $u), (78 * $u))
-
+    $g.SmoothingMode = 'AntiAlias'; $g.TextRenderingHint = 'AntiAliasGridFit'
+    $g.Clear($BG)
+    Draw-Logo $g ($w / 2) ($h / 2) $u
     $g.Dispose()
     $bmp.Save($path, [System.Drawing.Imaging.ImageFormat]::Png)
     $bmp.Dispose()
 }
 
-New-Icon 512 (Join-Path $PSScriptRoot "icon-512.png")
-New-Icon 192 (Join-Path $PSScriptRoot "icon-192.png")
-New-Icon 180 (Join-Path $PSScriptRoot "apple-touch-icon.png")
-New-Icon 32  (Join-Path $PSScriptRoot "favicon-32.png")
-"Iconen gemaakt in $PSScriptRoot"
+$web = $PSScriptRoot
+$tv = Join-Path (Split-Path $PSScriptRoot -Parent) "res\drawable-nodpi"
+foreach ($n in 512, 192, 180, 32) {
+    $naam = @{ 512 = 'icon-512.png'; 192 = 'icon-192.png'; 180 = 'apple-touch-icon.png'; 32 = 'favicon-32.png' }[$n]
+    New-Picture $n $n ($n / 100.0) (Join-Path $web $naam)
+}
+New-Picture 192 192 1.92 (Join-Path $tv "icon.png")
+New-Picture 320 180 2.4 (Join-Path $tv "banner.png")
+"Iconen gemaakt in $web en $tv"
