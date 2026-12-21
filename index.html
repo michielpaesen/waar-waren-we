@@ -77,11 +77,12 @@ function ago(t) {
   if (d < 7) return d + ' dagen geleden';
   return b.toLocaleDateString('nl-BE', { day:'numeric', month:'short' });
 }
-function sk(it) { return Math.max(it.lastWatched || 0, it.nieuw ? (it.nieuwOp || 0) : 0); }
+function sk(it) { return (it.lastWatched || 0) <= 0 ? 0 : Math.max(it.lastWatched, it.nieuw ? (it.nieuwOp || 0) : 0); }
 function sub(it) {
-  if (it.nieuw) return it.nieuw;
+  const ep = String(it.episode || '').replace(/\s*[·|-]\s*nog\s+\d+\s*(min|u|uur)\b.*$/i, '').trim();
+  if (it.nieuw) return ep ? it.nieuw + ' · laatst ' + ep : it.nieuw;
   const w = ago(it.lastWatched);
-  if (it.episode) return w ? it.episode + ' · ' + w : it.episode;
+  if (ep) return w ? ep + ' · ' + w : ep;
   return w || it.year || '';
 }
 function esc(s) { return String(s || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
