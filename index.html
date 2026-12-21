@@ -91,7 +91,7 @@ function kaart(it, done) {
   const d = DIENST[it.service] || ['', '#9ba2b4'];
   const img = it.image ? '<img referrerpolicy="no-referrer" src="' + esc(it.image) + '" alt="">' : '';
   const knop1 = done ? '<button data-a="terug" data-id="' + esc(it.id) + '">Terugzetten</button>'
-                     : '<button data-a="klaar" data-id="' + esc(it.id) + '">Verwijderen</button>';
+                     : '<button data-a="klaar" data-id="' + esc(it.id) + '">Afgekeken</button>';
   return '<div class="kaart" style="--c:' + d[1] + '">'
     + '<a class="beeld" target="_blank" rel="noopener" href="' + esc(it.url) + '">' + img
     + (it.nieuw && !done ? '<span class="nieuw">NIEUWE AFLEVERING</span>' : '')
@@ -109,7 +109,8 @@ function render() {
   const zicht = items.filter(x => !x.deleted && (!q || (x.title || '').toLowerCase().includes(q)));
   const actief = zicht.filter(x => !x.finished);
   const klaar = zicht.filter(x => x.finished).sort((a, b) => (b.lastWatched || 0) - (a.lastWatched || 0));
-  const verder = actief.filter(x => sk(x) > 0).sort((a, b) => sk(b) - sk(a)).slice(0, 20);
+  const grens = Date.now() - 60 * 864e5;
+  const verder = actief.filter(x => sk(x) > 0 && (x.nieuw || x.lastWatched > grens)).sort((a, b) => (!!b.nieuw - !!a.nieuw) || (sk(b) - sk(a))).slice(0, 20);
   let h = rij('Verder kijken', verder, 'groot');
   Object.keys(DIENST).forEach(k => {
     const l = actief.filter(x => x.service === k).sort((a, b) => (sk(b) - sk(a)) || (a.title || '').localeCompare(b.title || ''));
