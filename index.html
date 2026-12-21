@@ -19,6 +19,12 @@
   input { background:var(--panel); color:var(--fg); border:1px solid #333a48; border-radius:999px; padding:9px 14px; font-size:15px; min-width:0; flex:1 1 200px; max-width:320px; }
   button.ververs { background:var(--accent); color:#101217; border:0; border-radius:999px; padding:9px 14px; font-weight:700; font-size:14px; cursor:pointer; }
   h2 { font-size:18px; margin:22px 18px 8px; }
+  .balk { display:flex; flex-wrap:wrap; gap:14px 18px; padding:22px 18px 0; align-items:flex-start; }
+  .groep { display:flex; flex-direction:column; align-items:flex-start; gap:8px; }
+  button.kop { background:var(--panel); color:var(--c); border:0; border-radius:10px; padding:10px 14px; font-size:17px; font-weight:700; cursor:pointer; font-family:inherit; }
+  button.kop:hover, button.kop.aan { outline:2px solid var(--fg); }
+  a.open { background:var(--panel); color:var(--fg); border-radius:999px; padding:6px 14px; font-size:13px; font-weight:600; text-decoration:none; margin-left:8px; }
+  a.open:hover { background:var(--accent); color:#101217; }
   .rij { display:flex; gap:12px; overflow-x:auto; padding:2px 18px 10px; scroll-snap-type:x proximity; }
   .rij::-webkit-scrollbar { height:6px; } .rij::-webkit-scrollbar-thumb { background:#333a48; border-radius:3px; }
   .kaart { flex:0 0 auto; width:220px; scroll-snap-align:start; }
@@ -99,10 +105,22 @@ function kaart(it, done) {
     + (sub(it) ? '<div class="sub">' + esc(sub(it)) + '</div>' : '') + '</div></a>'
     + '<div class="knoppen">' + knop1 + (done ? '<button data-a="weg" data-id="' + esc(it.id) + '">Helemaal weg</button>' : '') + '</div></div>';
 }
+// Zoals op de tv: Verder kijken staat altijd open, de rest is ingeklapt en er is telkens één rij open.
+let open = sessionStorage.getItem('kijkapp-open') || '';
+const OPEN_URL = { netflix:'https://www.netflix.com/', vrtmax:'https://www.vrt.be/vrtmax/', vtmgo:'https://www.vtm.be/vtmgo', play:'https://www.go-play.be/' };
 function rij(titel, lijst, cls) {
   if (!lijst.length) return '';
-  return '<h2>' + esc(titel) + ' <span style="color:#9ba2b4;font-weight:400;font-size:14px">' + lijst.length + '</span></h2>'
+  return '<h2>' + esc(titel) + '</h2>'
     + '<div class="rij ' + (cls || '') + '">' + lijst.map(x => kaart(x, cls === 'done')).join('') + '</div>';
+}
+function groep(sleutel, titel, kleur, lijst, cls, dienst) {
+  if (!lijst.length) return { kop:'', rij:'' };
+  const zoekt = !!document.getElementById('zoek').value.trim();
+  const aan = zoekt || open === sleutel;
+  const kop = '<div class="groep" style="--c:' + kleur + '"><button class="kop' + (aan ? ' aan' : '') + '" data-open="' + esc(sleutel) + '">'
+    + (aan ? '\u25BE  ' : '\u25B8  ') + esc(titel) + '  \u00B7  ' + lijst.length + '</button>'
+    + (dienst && OPEN_URL[dienst] ? '<a class="open" target="_blank" rel="noopener" href="' + OPEN_URL[dienst] + '">Open ' + esc(titel) + '</a>' : '') + '</div>';
+  return { kop: kop, rij: aan ? rij(titel, lijst, cls) : '' };
 }
 function render() {
   const q = document.getElementById('zoek').value.trim().toLowerCase();
@@ -112,11 +130,14 @@ function render() {
   const grens = Date.now() - 60 * 864e5;
   const verder = actief.filter(x => sk(x) > 0 && (x.nieuw || x.lastWatched > grens)).sort((a, b) => (!!b.nieuw - !!a.nieuw) || (sk(b) - sk(a))).slice(0, 20);
   let h = rij('Verder kijken', verder, 'groot');
+  let balk = '', open_ = '';
+  const voeg = g => { balk += g.kop; open_ += g.rij; };
   Object.keys(DIENST).forEach(k => {
     const l = actief.filter(x => x.service === k).sort((a, b) => (sk(b) - sk(a)) || (a.title || '').localeCompare(b.title || ''));
-    h += rij(DIENST[k][0], l);
+    voeg(groep(k, DIENST[k][0], DIENST[k][1], l, '', k));
   });
-  h += rij('Afgekeken', klaar, 'done');
+  voeg(groep('klaar', 'Afgekeken', '#9ba2b4', klaar, 'done', null));
+  h += '<div class="balk">' + balk + '</div>' + open_;
   document.getElementById('inhoud').innerHTML = h || '<p class="leeg">Niets gevonden.</p>';
   document.querySelectorAll('#inhoud img').forEach(i => i.addEventListener('error', () => i.remove()));
 }
@@ -142,6 +163,13 @@ async function wijzig(id, patch, tekst) {
   catch (e) { melding('Opslaan mislukt, probeer opnieuw.'); }
 }
 document.addEventListener('click', e => {
+  const o = e.target.closest('button[data-open]');
+  if (o) {
+    open = open === o.dataset.open ? '' : o.dataset.open;
+    sessionStorage.setItem('kijkapp-open', open);
+    render();
+    return;
+  }
   const b = e.target.closest('button[data-a]');
   if (!b) return;
   const id = b.dataset.id, it = items.find(x => x.id === id);
