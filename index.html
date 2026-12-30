@@ -128,8 +128,9 @@ function render() {
   const actief = zicht.filter(x => !x.finished);
   const klaar = zicht.filter(x => x.finished).sort((a, b) => (b.lastWatched || 0) - (a.lastWatched || 0));
   const grens = Date.now() - 60 * 864e5;
-  const verder = actief.filter(x => sk(x) > 0 && (x.nieuw || x.lastWatched > grens)).sort((a, b) => (!!b.nieuw - !!a.nieuw) || (sk(b) - sk(a))).slice(0, 20);
-  let h = rij('Verder kijken', verder, 'groot');
+  const verder = actief.filter(x => sk(x) > 0 && !x.nieuw && x.lastWatched > grens).sort((a, b) => b.lastWatched - a.lastWatched).slice(0, 20);
+  const vers = actief.filter(x => sk(x) > 0 && x.nieuw).sort((a, b) => sk(b) - sk(a));
+  let h = rij('Verder kijken', verder, 'groot') + rij('Nieuwe afleveringen beschikbaar', vers, 'groot');
   let balk = '', open_ = '';
   const voeg = g => { balk += g.kop; open_ += g.rij; };
   Object.keys(DIENST).forEach(k => {
